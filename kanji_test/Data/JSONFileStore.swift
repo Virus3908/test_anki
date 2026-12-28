@@ -23,6 +23,8 @@ actor JSONFileStore<Value: Codable & Sendable> {
     private let filename: String
     private let emptyValue: Value
     private var cachedValue: Value?
+    // Retain validated bytes alongside the cached value for the next atomic backup.
+    private var backupSource: Data?
     private let currentVersion = 1
 
     init(directory: FileManager.SearchPathDirectory = .applicationSupportDirectory,
@@ -38,7 +40,9 @@ actor JSONFileStore<Value: Codable & Sendable> {
         let url = try storageURL()
         let value: Value
         do {
-            value = try decode(Data(contentsOf: url))
+            let data = try Data(contentsOf: url)
+            value = try decode(data)
+            if directory == .applicationSupportDirectory { backupSource = data }
         } catch CocoaError.fileReadNoSuchFile {
             if FileManager.default.fileExists(atPath: backupURL(url).path) {
                 throw StorageFormatError.recoveryRequired
@@ -50,16 +54,15 @@ actor JSONFileStore<Value: Codable & Sendable> {
     }
 
     func save(_ value: Value) throws {
-        let previous = try load()
+        _ = try load()
         let url = try storageURL()
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let data = try encode(value)
         if directory == .applicationSupportDirectory {
-            let backup = FileManager.default.fileExists(atPath: url.path) ? try encode(previous) : data
+            let backup = backupSource ?? data
             try backup.write(to: backupURL(url), options: .atomic)
         }
-        try data.write(to: url, options: .atomic)
-        cachedValue = value
+        try writePrimary(data, value: value, to: url)
     }
 
     func update(_ change: @Sendable (inout Value) -> Void) throws {
@@ -81,9 +84,14 @@ actor JSONFileStore<Value: Codable & Sendable> {
             let archive = url.appendingPathExtension("unreadable-\(UUID().uuidString)")
             try FileManager.default.copyItem(at: url, to: archive)
         }
-        try encode(value).write(to: url, options: .atomic)
-        cachedValue = value
+        try writePrimary(encode(value), value: value, to: url)
         return value
+    }
+
+    private func writePrimary(_ data: Data, value: Value, to url: URL) throws {
+        try data.write(to: url, options: .atomic)
+        cachedValue = value
+        if directory == .applicationSupportDirectory { backupSource = data }
     }
 
     private func decode(_ data: Data) throws -> Value {
