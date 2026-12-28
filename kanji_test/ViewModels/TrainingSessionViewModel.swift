@@ -38,9 +38,10 @@ final class TrainingSessionViewModel {
     var sessionAnswerStates: [String: SessionAnswerState] { state.sessionAnswerStates }
     var canGoBack: Bool { isGuidedSingleKanjiPractice ? currentIndex > 0 : !state.undoHistory.isEmpty }
     var canGoForward: Bool { isGuidedSingleKanjiPractice && currentIndex + 1 < queueIDs.count }
-    var cards: [KanjiCard] { mode == .kanji ? queueIDs.compactMap(catalog.kanji) : [] }
-    var wordCards: [WordStudyCard] { mode == .words ? queueIDs.compactMap(catalog.word) : [] }
-    var kanaCards: [KanaStudyCard] { mode == .kana ? queueIDs.compactMap(catalog.kana) : [] }
+    private var currentID: String? { queueIDs[safe: currentIndex] }
+    var currentKanjiCard: KanjiCard? { mode == .kanji ? currentID.flatMap(catalog.kanji) : nil }
+    var currentWordCard: WordStudyCard? { mode == .words ? currentID.flatMap(catalog.word) : nil }
+    var currentKanaCard: KanaStudyCard? { mode == .kana ? currentID.flatMap(catalog.kana) : nil }
 
     /// Тип текущей карточки: детерминированный на день сессии, поэтому
     /// переживает rebuild очереди и undo. Guided-практика и Anki всегда рисуют.
@@ -166,7 +167,8 @@ final class TrainingSessionViewModel {
         next.deck = deck
         next.queue = .make(mode: deck.mode, ids: source, sourceIDs: source)
         next.isGuidedSingleKanjiPractice = guided
-        next.studyDay = reviewStore.studyDate()
+        // Guided practice has no daily queue to refresh at midnight.
+        next.studyDay = guided ? nil : reviewStore.studyDate()
         settings.expireAdditionalCards(studyDay: reviewStore.studyDate())
         var progress = reviewStore
         if !guided { rebuild(&next, progress: progress) }
@@ -238,6 +240,7 @@ final class TrainingSessionViewModel {
         var progress = reviewStore
         progress.exclude(ReviewItem(id: id, mode: mode).reviewKey)
         rebuild(&next, progress: progress)
+        markCurrentShown(in: next, progress: &progress)
         do {
             try await repository.save(progress)
             reviewStore = progress

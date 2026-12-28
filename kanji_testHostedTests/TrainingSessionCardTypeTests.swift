@@ -50,7 +50,28 @@ final class TrainingSessionCardTypeTests: XCTestCase {
     }
 
     private func currentCardID(_ session: TrainingSessionViewModel) -> String? {
-        session.cards[safe: session.currentIndex]?.id
+        session.currentKanjiCard?.id
+    }
+
+    func testExcludingCardMarksReplacementShownBeforeRating() async throws {
+        let deck = StudyDeck(id: Self.deckID, title: "Тест", mode: .kanji)
+        let session = try await makeSession(deck: deck, cards: Self.kanjiCards)
+        await session.excludeCurrentCard()
+        let replacement = try XCTUnwrap(session.currentKanjiCard)
+        XCTAssertEqual(replacement.id, Self.kanjiCards[1].id)
+        XCTAssertNotNil(session.reviewStore.firstShownAt[replacement.reviewKey])
+        XCTAssertNil(session.reviewStore.record(for: replacement.reviewKey))
+        XCTAssertEqual(session.reviewStore.remainingNewCards(limit: 1, keys: [replacement.reviewKey]), 0)
+    }
+
+    func testGuidedRatingsAreIndependentOfStudyDay() async throws {
+        let deck = StudyDeck(id: Self.deckID, title: "Тест", mode: .kanji)
+        let session = try await makeSession(deck: deck, cards: Self.kanjiCards, guided: true)
+        XCTAssertNil(session.state.studyDay)
+        await session.refreshForNewDay()
+        await session.submitReview(.good, expectedKey: Self.kanjiCards[0].reviewKey)
+        XCTAssertEqual(session.sessionAnswerStates[session.answerID(for: .kanji, index: 0)]?.rating, .good)
+        XCTAssertTrue(session.reviewStore.reviewLog.isEmpty)
     }
 
     func testDefaultCardTypePerMode() async throws {

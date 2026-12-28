@@ -169,7 +169,7 @@ extension TrainingView {
     private func submitRecallReview(_ rating: ReviewRating) {
         switch practiceMode {
         case .kanji:
-            if let card = cards[safe: trainingSession.currentIndex] {
+            if let card = trainingSession.currentKanjiCard {
                 applyReview(rating, to: card)
             }
         case .words:

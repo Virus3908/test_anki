@@ -26,7 +26,7 @@ extension TrainingView {
             ) { rating in
                 switch practiceMode {
                 case .kanji:
-                    if let card = cards[safe: trainingSession.currentIndex] { applyReview(rating, to: card) }
+                    if let card = trainingSession.currentKanjiCard { applyReview(rating, to: card) }
                 case .words: applyWordReview(rating)
                 case .kana: applyKanaReview(rating)
                 case .anki: applyAnkiReview(rating)

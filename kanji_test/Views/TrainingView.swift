@@ -14,9 +14,6 @@ struct TrainingView: View, CardContentRendering {
     var drawingSession: DrawingSessionViewModel { trainingSession.drawingSession }
     @State var speech = SpeechService()
     var practiceMode: PracticeMode { trainingSession.mode ?? .kanji }
-    var cards: [KanjiCard] { trainingSession.cards }
-    var wordCards: [WordStudyCard] { trainingSession.wordCards }
-    var kanaCards: [KanaStudyCard] { trainingSession.kanaCards }
     var body: some View {
         activeTrainingView()
             .disabled(trainingSession.isPreparingCard)
@@ -78,11 +75,11 @@ struct TrainingView: View, CardContentRendering {
     func moveToNextCard() { Task { await trainingSession.moveToNextCard() } }
     func excludeCurrentCard() { Task { await trainingSession.excludeCurrentCard() } }
     func applyWordReview(_ rating: ReviewRating) {
-        let key = wordCards[safe: trainingSession.currentIndex]?.reviewKey
+        guard let key = trainingSession.currentWordCard?.reviewKey else { return }
         Task { await trainingSession.submitReview(rating, expectedKey: key) }
     }
     func applyKanaReview(_ rating: ReviewRating) {
-        let key = kanaCards[safe: trainingSession.currentIndex]?.reviewKey
+        guard let key = trainingSession.currentKanaCard?.reviewKey else { return }
         Task { await trainingSession.submitReview(rating, expectedKey: key) }
     }
     func applyAnkiReview(_ rating: ReviewRating) {

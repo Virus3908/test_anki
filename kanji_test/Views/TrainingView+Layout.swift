@@ -5,7 +5,7 @@ extension TrainingView {
         let cardType = trainingSession.currentCardType
         switch practiceMode {
         case .kanji:
-            if let card = cards[safe: trainingSession.currentIndex] {
+            if let card = trainingSession.currentKanjiCard {
                 if cardType == .drawing {
                     trainingView(for: card)
                 } else {
@@ -13,7 +13,7 @@ extension TrainingView {
                 }
             } else { sessionWaitingView() }
         case .words:
-            if let wordCard = wordCards[safe: trainingSession.currentIndex] {
+            if let wordCard = trainingSession.currentWordCard {
                 // «Карточка» для слов — существующий экран: дефолт слов (.flip)
                 // сохраняет сегодняшнее поведение.
                 switch cardType {
@@ -24,7 +24,7 @@ extension TrainingView {
                 }
             } else { sessionWaitingView() }
         case .kana:
-            if let kanaCard = kanaCards[safe: trainingSession.currentIndex] {
+            if let kanaCard = trainingSession.currentKanaCard {
                 if cardType == .drawing {
                     kanaTrainingView(for: kanaCard)
                 } else {
